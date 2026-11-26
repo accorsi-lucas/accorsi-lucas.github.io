@@ -1,0 +1,180 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>
+      // Aplica o tema escolhido antes de desenhar a página. Sem escolha, vale o do sistema.
+      (() => {
+        let tema = null;
+        try {
+          tema = localStorage.getItem("tema");
+        } catch {}
+        if (tema === "claro" || tema === "escuro") document.documentElement.dataset.tema = tema;
+      })();
+    </script><meta name="theme-color" content="#f3f5f1"><title>Integração com o Bling para cadastro e relatórios, por Lucas Accorsi</title><meta name="description" content="Formulário integrado ao ERP, relatórios financeiros e comerciais atualizados automaticamente e uma extensão para revisar estimativas de impostos e frete."><link rel="canonical" href="https://accorsi-lucas.github.io/bling/"><link rel="alternate" hreflang="pt-BR" href="https://accorsi-lucas.github.io/bling/"><link rel="alternate" hreflang="en" href="https://accorsi-lucas.github.io/en/bling/"><link rel="alternate" hreflang="x-default" href="https://accorsi-lucas.github.io/bling/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:locale:alternate" content="en_US"><meta property="og:title" content="Integração com o Bling para cadastro e relatórios, por Lucas Accorsi"><meta property="og:description" content="Formulário integrado ao ERP, relatórios financeiros e comerciais atualizados automaticamente e uma extensão para revisar estimativas de impostos e frete."><meta property="og:url" content="https://accorsi-lucas.github.io/bling/"><link rel="stylesheet" href="/_astro/Base.DLHvMrBe.css"></head><body><a class="pular" href="#conteudo">Pular para o conteúdo</a><header class="largo topo"><a class="topo__nome" href="/">Lucas Accorsi</a><nav class="topo__nav" aria-label="Principal"><a href="/#casos">Casos</a><a href="/#demonstracoes">Demonstrações</a><a href="/#contato">Contato</a></nav><div class="topo__opcoes"><a href="/en/bling/" hreflang="en" lang="en">English</a><button class="topo__tema" type="button" data-alternar-tema aria-pressed="false" hidden>Modo escuro</button></div></header><main id="conteudo"><div class="largo"><a class="voltar" href="/#casos">Voltar aos casos</a><header class="caso-titulo"><h1>Integração com o Bling para cadastro e relatórios</h1><p>Formulário integrado ao ERP, relatórios financeiros e comerciais atualizados automaticamente e uma extensão para revisar estimativas de impostos e frete.</p></header><table class="ficha"><tbody><tr><th scope="row">Cliente</th><td>Empresa comercial B2B</td></tr><tr><th scope="row">Período</th><td>Em 2026</td></tr><tr><th scope="row">Papel</th><td>Levantamento, arquitetura, desenvolvimento, implantação, operação e entrega</td></tr><tr><th scope="row">Estado</th><td>Pipeline e formulário em produção. Extensão desenvolvida, com uso pausado.</td></tr><tr><th scope="row">Tecnologias</th><td>Python, PostgreSQL, BigQuery, SQL, Looker Studio, FastAPI, JavaScript, Bling</td></tr></tbody></table><div class="acoes"><a class="botao" href="#telas">Ver o vídeo e as telas</a></div><div class="caso-corpo"><article class="prosa"><h2 id="o-que-entreguei">O que entreguei</h2>
+<p>Desenvolvi integrações sob medida para três rotinas de uma empresa comercial B2B que usa o Bling. A equipe passou a consultar indicadores sem exportar planilhas para os relatórios atendidos pelo projeto. Os clientes ganharam um formulário para preencher o próprio cadastro, e a equipe comercial ganhou uma extensão que prepara os cálculos da proposta para revisão.</p>
+<h2 id="dados-para-relatórios">Dados para relatórios</h2>
+<figure class="diagrama"><pre class="mermaid">flowchart LR
+  ERP["ERP"] --> A["Coleta incremental"]
+  A --> B["Dados consolidados"]
+  B --> C["Relatórios"]
+  B --> D["Validação e conciliação"]</pre></figure>
+<p>O pipeline coleta dados financeiros e comerciais do ERP, consolida os registros e atualiza indicadores no Looker Studio. Entre os relatórios estão DRE, fluxo de caixa, recebíveis e vendas por canal.</p>
+<ul>
+<li>A coleta acompanha o que mudou desde a última execução concluída. Em caso de interrupção, a próxima execução retoma a partir do último ponto confirmado.</li>
+<li>Checagens automáticas conciliam os dados de origem com os indicadores e sinalizam divergências para revisão.</li>
+<li>A rotina respeita a capacidade compartilhada da API e foi programada para preservar o uso do ERP pela equipe.</li>
+</ul>
+<p>Para controlar o custo mensal, transferi o processamento recorrente para a infraestrutura já disponível e mantive o BigQuery para análise, com cargas em lote.</p>
+<h3 id="modelo-de-dados">Modelo de dados</h3>
+<p>Os relatórios partem de um modelo relacional montado com os dados do ERP. O diagrama abaixo mostra o núcleo comercial e financeiro, com as chaves e alguns campos de cada tabela, nos nomes usados no banco. Vendedores, formas de pagamento e naturezas de operação aparecem só como chaves. O modelo completo reúne 39 tabelas.</p>
+<figure class="diagrama"><pre class="mermaid">erDiagram
+  contatos ||--o{ pedidos_vendas : "compra"
+  pedidos_vendas ||--|{ pedidos_vendas_itens : "tem"
+  produtos ||--o{ pedidos_vendas_itens : "aparece em"
+  pedidos_vendas ||--o{ pedidos_vendas_parcelas : "divide em"
+  pedidos_vendas }o--o| nfe : "faturado em"
+  contatos ||--o{ nfe : "recebe"
+  contatos ||--o{ contas_receber : "deve"
+  contatos ||--o{ contas_pagar : "fornece"
+  categorias_receitas_despesas ||--o{ contas_receber : "classifica"
+  categorias_receitas_despesas ||--o{ contas_pagar : "classifica"
+
+  contatos {
+    INT64 contato_id PK
+    STRING tipo_pessoa
+  }
+  produtos {
+    INT64 produto_id PK
+    STRING codigo
+    STRING ncm
+  }
+  pedidos_vendas {
+    INT64 pedido_id PK
+    INT64 cliente_id FK
+    INT64 vendedor_id FK
+    INT64 nota_fiscal_id FK
+    DATE data_venda
+    FLOAT64 total
+  }
+  pedidos_vendas_itens {
+    INT64 item_id PK
+    INT64 pedido_id FK
+    INT64 produto_id FK
+  }
+  pedidos_vendas_parcelas {
+    INT64 parcela_id PK
+    INT64 pedido_id FK
+    INT64 forma_pagamento_id FK
+    DATE data_vencimento
+    FLOAT64 valor
+  }
+  nfe {
+    INT64 nfe_id PK
+    INT64 contato_id FK
+    INT64 vendedor_id FK
+    INT64 natureza_operacao_id FK
+    DATE data_emissao
+    FLOAT64 valor_total_nota
+  }
+  contas_receber {
+    INT64 conta_receber_id PK
+    INT64 contato_id FK
+    INT64 categoria_id FK
+    INT64 forma_pagamento_id FK
+    INT64 origem_id "pedido ou nota"
+    DATE data_vencimento
+    FLOAT64 valor
+  }
+  contas_pagar {
+    INT64 conta_pagar_id PK
+    INT64 contato_id FK
+    INT64 categoria_id FK
+    INT64 forma_pagamento_id FK
+    DATE data_vencimento
+    FLOAT64 valor
+  }
+  categorias_receitas_despesas {
+    INT64 categoria_id PK
+    INT64 categoria_pai_id FK
+    INT64 grupo_dre_id
+  }</pre></figure>
+<p>A partir desse modelo, 27 tabelas de indicadores alimentam os relatórios. Além dos citados acima, elas cobrem inadimplência, segmentação de clientes por recência, frequência e valor (RFM), funil de propostas e vendas por vendedor, e conferem os totais com os dados de origem.</p>
+<p>O controle da coleta fica no PostgreSQL, como mostra o segundo diagrama:</p>
+<ul>
+<li>Cada execução fica registrada. O ponto de partida de cada tipo de dado só avança quando a execução termina sem falhas nem respostas incompletas da API.</li>
+<li>Cada registro novo ou alterado entra num histórico de mudanças. Um cursor guarda até onde o BigQuery confirmou o recebimento, e um envio interrompido recomeça desse ponto.</li>
+<li>Exclusões e mudanças de situação no ERP viram eventos. O registro é marcado como excluído, sem perder a última situação comercial.</li>
+</ul>
+<figure class="diagrama"><pre class="mermaid">erDiagram
+  direction LR
+  pipeline_runs ||--o{ pipeline_events : "registra"
+  pipeline_runs |o--o{ watermarks : "último sucesso"
+  pipeline_runs |o--o{ raw_change_log : "grava"
+  raw_tabelas ||--o{ raw_change_log : "cada mudança"
+  sync_cursor |o--o{ raw_change_log : "confirmado até"
+  pipeline_runs ||--o{ entity_lifecycle_events : "detecta"
+  entity_current_state ||--o{ entity_lifecycle_events : "histórico"
+
+  raw_tabelas["raw_* (52 tabelas)"] {
+    jsonb _raw
+    text _dedup_key UK
+    text _payload_hash
+    timestamptz _collected_at
+  }
+  pipeline_runs {
+    text run_id PK
+    text job
+    text dominio
+    text status
+    timestamptz prev_watermark
+    timestamptz new_watermark
+    bigint n_windows_failed
+    text git_sha
+  }
+  pipeline_events {
+    bigint event_id PK
+    text run_id FK
+    text event_type
+    text severity
+  }
+  watermarks {
+    text job PK
+    text dominio PK
+    text environment PK
+    timestamptz last_watermark
+    integer overlap_hours
+    text last_successful_run_id FK
+  }
+  raw_change_log {
+    bigint change_seq PK
+    text table_name
+    text dedup_key
+    text payload_hash
+    text run_id FK
+  }
+  sync_cursor {
+    text destination PK
+    bigint last_confirmed_seq
+    timestamptz last_sync_at
+  }
+  entity_current_state {
+    text domain PK
+    text entity_id PK
+    text commercial_status
+    boolean is_excluido
+    text last_event_id FK
+  }
+  entity_lifecycle_events {
+    text event_id PK
+    text domain
+    text entity_id
+    text event_type
+    text run_id FK
+  }</pre></figure>
+<h2 id="cadastro-integrado-ao-erp">Cadastro integrado ao ERP</h2>
+<figure class="diagrama"><pre class="mermaid">flowchart LR
+  F["Formulário de cadastro"] --> V["Validação de dados"]
+  V --> R["Criação ou revisão do cadastro"]
+  R --> ERP["ERP"]</pre></figure>
+<p>O cliente preenche o cadastro, e o formulário valida os dados e orienta a criação ou a atualização do contato. Cadastros duplicados são encaminhados para revisão. Os envios ficam em uma fila para que o processamento possa ser retomado se o ERP ficar temporariamente indisponível. O vídeo mostra o fluxo com marca e dados fictícios.</p>
+<h2 id="apoio-à-proposta-comercial">Apoio à proposta comercial</h2>
+<p>Desenvolvi uma extensão que prepara estimativas de impostos, embalagem e frete na tela da proposta. A equipe comercial pode conferir os valores antes de salvar. Também entreguei um painel para administrar as automações e registrar alterações de configuração.</p>
+<h2 id="resultado">Resultado</h2>
+<p>O pipeline e o formulário seguem em produção. O cliente recebeu os repositórios e a documentação para acompanhar as rotinas, diagnosticar problemas e manter as integrações.</p></article><nav class="sumario" aria-label="Nesta página"><p>Nesta página</p><ol><li><a href="#o-que-entreguei">O que entreguei</a></li><li><a href="#dados-para-relatórios">Dados para relatórios</a></li><li><a href="#cadastro-integrado-ao-erp">Cadastro integrado ao ERP</a></li><li><a href="#apoio-à-proposta-comercial">Apoio à proposta comercial</a></li><li><a href="#resultado">Resultado</a></li><li><a href="#telas">Telas</a></li></ol></nav></div><section class="telas-caso" id="telas" aria-labelledby="titulo-telas"><h2 id="titulo-telas">Telas do formulário de cadastro</h2><p>Veja como o cliente preenche o próprio cadastro e como o formulário orienta a criação ou a atualização do contato no ERP.</p><p class="ressalva">Vídeo e capturas de uma demonstração com marca e dados fictícios e um ERP simulado.</p><figure class="video"><video controls preload="metadata" poster="/_astro/01-formulario.BSwHax2E_ZiUzT3.webp" playsinline><source src="/videos/cadastro.mp4" type="video/mp4"><source src="/videos/cadastro.webm" type="video/webm"></video><figcaption class="legenda">33 segundos: um cadastro novo e a atualização de um contato que já existe.</figcaption></figure><h3>Telas</h3><ul class="galeria"><li><figure><button class="ampliar" type="button" data-grande="/_astro/01-formulario.BSwHax2E_Z2tbNb1.webp" data-legenda="A página aberta, com a marca fictícia." aria-label="Ampliar: A página aberta, com a marca fictícia."><img src="/_astro/01-formulario.BSwHax2E_Z2fkUVj.webp" srcset="/_astro/01-formulario.BSwHax2E_Zv4jAl.webp 560w, /_astro/01-formulario.BSwHax2E_bO6JF.webp 840w, /_astro/01-formulario.BSwHax2E_Z1On9IY.webp 1120w" sizes="(max-width: 700px) 92vw, 560px" alt="A página aberta, com a marca fictícia." loading="lazy" decoding="async" width="2560" height="1720"></button><figcaption class="legenda">A página aberta, com a marca fictícia.</figcaption></figure></li><li><figure><button class="ampliar" type="button" data-grande="/_astro/02-validacoes.C-lY55Jb_ARvKo.webp" data-legenda="O formulário orienta o preenchimento dos campos obrigatórios." aria-label="Ampliar: O formulário orienta o preenchimento dos campos obrigatórios."><img src="/_astro/02-validacoes.C-lY55Jb_OIo06.webp" srcset="/_astro/02-validacoes.C-lY55Jb_Z141NB0.webp 560w, /_astro/02-validacoes.C-lY55Jb_Zm8nfY.webp 840w, /_astro/02-validacoes.C-lY55Jb_1fGacq.webp 1120w" sizes="(max-width: 700px) 92vw, 560px" alt="O formulário orienta o preenchimento dos campos obrigatórios." loading="lazy" decoding="async" width="2560" height="1720"></button><figcaption class="legenda">O formulário orienta o preenchimento dos campos obrigatórios.</figcaption></figure></li><li><figure><button class="ampliar" type="button" data-grande="/_astro/03-pj-preenchido.BlyE60Nf_2dsxOD.webp" data-legenda="Pessoa jurídica preenchida, com o endereço vindo do CEP." aria-label="Ampliar: Pessoa jurídica preenchida, com o endereço vindo do CEP."><img src="/_astro/03-pj-preenchido.BlyE60Nf_Q6ASN.webp" srcset="/_astro/03-pj-preenchido.BlyE60Nf_2sQ9au.webp 560w, /_astro/03-pj-preenchido.BlyE60Nf_Z5QhWN.webp 840w, /_astro/03-pj-preenchido.BlyE60Nf_1Kbls3.webp 1120w" sizes="(max-width: 700px) 92vw, 560px" alt="Pessoa jurídica preenchida, com o endereço vindo do CEP." loading="lazy" decoding="async" width="2560" height="4484"></button><figcaption class="legenda">Pessoa jurídica preenchida, com o endereço vindo do CEP.</figcaption></figure></li><li><figure><button class="ampliar" type="button" data-grande="/_astro/04-cadastro-recebido.D2Agl-9T_1i7H2O.webp" data-legenda="Cadastro novo aceito e posto na fila de criação." aria-label="Ampliar: Cadastro novo aceito e posto na fila de criação."><img src="/_astro/04-cadastro-recebido.D2Agl-9T_Z1yTgDw.webp" srcset="/_astro/04-cadastro-recebido.D2Agl-9T_Z2ur4o0.webp 560w, /_astro/04-cadastro-recebido.D2Agl-9T_Z2aCLsw.webp 840w, /_astro/04-cadastro-recebido.D2Agl-9T_rBxGQ.webp 1120w" sizes="(max-width: 700px) 92vw, 560px" alt="Cadastro novo aceito e posto na fila de criação." loading="lazy" decoding="async" width="2560" height="1720"></button><figcaption class="legenda">Cadastro novo aceito e posto na fila de criação.</figcaption></figure></li><li><figure><button class="ampliar" type="button" data-grande="/_astro/05-contato-existente.BYHGEFMy_1pfbBt.webp" data-legenda="O documento já existe no ERP: o formulário pede confirmação para atualizar." aria-label="Ampliar: O documento já existe no ERP: o formulário pede confirmação para atualizar."><img src="/_astro/05-contato-existente.BYHGEFMy_Z1rLM4R.webp" srcset="/_astro/05-contato-existente.BYHGEFMy_2pXGtn.webp 560w, /_astro/05-contato-existente.BYHGEFMy_Z2kp9p5.webp 840w, /_astro/05-contato-existente.BYHGEFMy_yJ2gv.webp 1120w" sizes="(max-width: 700px) 92vw, 560px" alt="O documento já existe no ERP: o formulário pede confirmação para atualizar." loading="lazy" decoding="async" width="2560" height="1720"></button><figcaption class="legenda">O documento já existe no ERP: o formulário pede confirmação para atualizar.</figcaption></figure></li><li><figure><button class="ampliar" type="button" data-grande="/_astro/06-duplicidade.eDdpB9q-_28hho2.webp" data-legenda="Cadastros duplicados são encaminhados para revisão." aria-label="Ampliar: Cadastros duplicados são encaminhados para revisão."><img src="/_astro/06-duplicidade.eDdpB9q-_8MpPY.webp" srcset="/_astro/06-duplicidade.eDdpB9q-_Z1sPOt1.webp 560w, /_astro/06-duplicidade.eDdpB9q-_Z11eKIg.webp 840w, /_astro/06-duplicidade.eDdpB9q-_1YR66C.webp 1120w" sizes="(max-width: 700px) 92vw, 560px" alt="Cadastros duplicados são encaminhados para revisão." loading="lazy" decoding="async" width="2560" height="1720"></button><figcaption class="legenda">Cadastros duplicados são encaminhados para revisão.</figcaption></figure></li></ul><h3>No celular</h3><ul class="galeria galeria--celular"><li><figure><button class="ampliar" type="button" data-grande="/_astro/07-celular.D4c-TSaB_Z1RJkqW.webp" data-legenda="A página no celular." data-celular aria-label="Ampliar: A página no celular."><img src="/_astro/07-celular.D4c-TSaB_ZXfsDS.webp" srcset="/_astro/07-celular.D4c-TSaB_ZgKQbP.webp 240w, /_astro/07-celular.D4c-TSaB_Zc599y.webp 420w" sizes="210px" alt="A página no celular." loading="lazy" decoding="async" width="780" height="1688"></button><figcaption class="legenda">A página no celular.</figcaption></figure></li></ul><dialog class="ampliada" data-galeria aria-label="Captura ampliada"><div class="ampliada__barra"><p class="ampliada__legenda"></p><button type="button" data-passo="-1">Anterior</button><button type="button" data-passo="1">Próxima</button><button type="button" data-fechar>Fechar</button></div><img alt=""></dialog><script type="module">var e=document.querySelector(`dialog[data-galeria]`),t=[...document.querySelectorAll(`button.ampliar`)];if(e&&t.length){let n=e.querySelector(`img`),r=e.querySelector(`.ampliada__legenda`),i=0,a=a=>{i=(a+t.length)%t.length;let o=t[i];n.src=o.dataset.grande,n.alt=o.dataset.legenda,r.textContent=o.dataset.legenda,e.classList.toggle(`ampliada--celular`,`celular`in o.dataset),e.scrollTop=0};t.forEach((t,n)=>t.addEventListener(`click`,()=>{a(n),e.showModal()})),e.querySelectorAll(`[data-passo]`).forEach(e=>e.addEventListener(`click`,()=>a(i+Number(e.dataset.passo)))),e.querySelector(`[data-fechar]`).addEventListener(`click`,()=>e.close()),e.addEventListener(`click`,t=>{t.target===e&&e.close()}),e.addEventListener(`keydown`,e=>{e.key===`ArrowRight`&&a(i+1),e.key===`ArrowLeft`&&a(i-1)}),e.addEventListener(`close`,()=>t[i].focus())}</script></section><nav class="outros" aria-label="Outros casos"><a class="proximo" href="/auto-bank/"><span>Próximo caso</span><strong>Automação financeira de um escritório</strong></a></nav></div><dialog class="ampliada ampliada--diagrama" data-diagrama aria-label="Diagrama ampliado" data-ampliar="Ampliar o diagrama" data-modelo="Modelo de dados descrito no texto" data-fluxo="Diagrama do fluxo descrito no texto"><div class="ampliada__barra"><p class="ampliada__legenda">Role para ver o diagrama inteiro.</p><button type="button" data-fechar>Fechar</button></div><div class="ampliada__diagrama"></div></dialog><script type="module" src="/_astro/Diagramas.astro_astro_type_script_index_0_lang.2wyN_4Lc.js"></script></main><footer class="rodape"><div class="largo"><span>Lucas Accorsi, 2026</span><ul><li><a href="mailto:lucas.a.prieto@gmail.com">lucas.a.prieto@gmail.com</a></li><li><a href="https://www.linkedin.com/in/accorsi-lucas">LinkedIn</a></li><li><a href="https://github.com/accorsi-lucas">GitHub</a></li></ul></div></footer></body></html><script type="module">var e=document.documentElement,t=matchMedia(`(prefers-color-scheme: dark)`),n=document.querySelector(`[data-alternar-tema]`),r=document.querySelector(`meta[name="theme-color"]`),i=()=>e.dataset.tema?e.dataset.tema===`escuro`:t.matches;function a(){n?.setAttribute(`aria-pressed`,String(i())),r?.setAttribute(`content`,getComputedStyle(e).getPropertyValue(`--papel`).trim())}n&&(n.hidden=!1,n.addEventListener(`click`,()=>{let t=i()?`claro`:`escuro`;e.dataset.tema=t;try{localStorage.setItem(`tema`,t)}catch{}a(),document.dispatchEvent(new CustomEvent(`tema`))})),t.addEventListener(`change`,()=>{e.dataset.tema||(a(),document.dispatchEvent(new CustomEvent(`tema`)))}),a();</script><script type="module">var e=new Map([...document.querySelectorAll(`.sumario a`)].map(e=>[decodeURIComponent(e.hash.slice(1)),e]));if(e.size){let t=new IntersectionObserver(t=>{for(let n of t)n.isIntersecting&&(e.forEach(e=>e.removeAttribute(`aria-current`)),e.get(n.target.id)?.setAttribute(`aria-current`,`true`))},{rootMargin:`-10% 0px -70% 0px`});e.forEach((e,n)=>{let r=document.getElementById(n);r&&t.observe(r)})}</script>

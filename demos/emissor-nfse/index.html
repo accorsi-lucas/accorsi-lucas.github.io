@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Emissor NFS-e - demonstração</title>
+<meta name="description" content="Protótipo de um módulo emissor de NFS-e no Padrão Nacional, pela tela ou por API. Dados fictícios.">
+<link rel="icon" type="image/svg+xml" href="icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="faixa-ambiente" role="note"><strong>Homologação</strong> · NFS-e de teste, sem validade jurídica</div>
+<header class="cabecalho">
+  <div class="cabecalho__dentro">
+    <a class="marca" href="#/">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="3" fill="#0A5C45"/><path d="M8 7h8l4 4v10H8z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M11 16l2 2 4-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Emissor NFS-e <small>Padrão Nacional</small></span>
+    </a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#/" data-nav="painel">Painel</a>
+      <a href="#/notas" data-nav="notas">Notas</a>
+      <a href="#/clientes" data-nav="clientes">Clientes</a>
+      <a href="#/api" data-nav="api">API</a>
+      <a href="#/configuracoes" data-nav="configuracoes">Configurações</a>
+    </nav>
+    <a class="botao" href="#/emitir">Nova NFS-e</a>
+  </div>
+</header>
+<div class="alerta-geral" id="alerta-geral"></div>
+<main id="conteudo" tabindex="-1"></main>
+<footer class="rodape">
+  Protótipo de demonstração. Empresas, documentos e notas são fictícios, e nada é enviado ao Padrão Nacional.
+</footer>
+<div id="modal" class="modal" hidden>
+  <div class="modal__fundo" data-fechar></div>
+  <div class="modal__caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo"></div>
+</div>
+<div id="aviso-flutuante" class="aviso-flutuante" role="status" aria-live="polite"></div>
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
