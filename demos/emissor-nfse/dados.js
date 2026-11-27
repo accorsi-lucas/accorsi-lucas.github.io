@@ -1,13 +1,12 @@
-// Dados ficticios da demonstracao. Os CNPJ e CPF sao numeros de teste com
-// digito verificador valido e nomes inventados; e-mails usam example.com.
+// Dados fictícios com identificadores de demonstração e e-mails em example.com.
 "use strict";
 
 const HOJE = "2026-11-24";
 
 const PRESTADOR = {
   nome: "Exemplo Serviços Digitais Ltda",
-  documento: "12345678000195",
-  im: "1.234.567-8",
+  documento: "CNPJ-DEMO-EMISSOR",
+  im: "IM-DEMO",
   municipio: "São Paulo",
   uf: "SP",
   ibge: "3550308",
@@ -17,7 +16,7 @@ const PRESTADOR = {
 const CERTIFICADO = {
   tipo: "A1",
   titular: "EXEMPLO SERVICOS DIGITAIS LTDA",
-  documento: "12345678000195",
+  documento: PRESTADOR.documento,
   validade: "2027-01-02",
 };
 
@@ -39,21 +38,21 @@ const PERFIL = {
 };
 
 const CLIENTES = [
-  { id: 1, nome: "Mercado Bom Preço Ltda", documento: "11222333000181", email: "financeiro@example.com",
+  { id: 1, nome: "Comércio Exemplo A Ltda.", documento: "CNPJ-DEMO-A", email: "financeiro@example.com",
     endereco: { logradouro: "Rua das Palmeiras", numero: "120", bairro: "Centro", cep: "01010000", municipio: "São Paulo", uf: "SP", ibge: "3550308" } },
-  { id: 2, nome: "Papelaria Horizonte Ltda", documento: "44555666000181", email: "compras@example.com",
+  { id: 2, nome: "Papelaria Exemplo B Ltda.", documento: "CNPJ-DEMO-B", email: "compras@example.com",
     endereco: { logradouro: "Avenida das Andorinhas", numero: "45", bairro: "Jardim Primavera", cep: "13010000", municipio: "Campinas", uf: "SP", ibge: "3509502" } },
-  { id: 3, nome: "Clínica Vida Plena Ltda", documento: "55666777000181", email: "adm@example.com",
+  { id: 3, nome: "Clínica Exemplo C Ltda.", documento: "CNPJ-DEMO-C", email: "adm@example.com",
     endereco: { logradouro: "Rua dos Ipês", numero: "900", bairro: "Gonzaga", cep: "11060000", municipio: "Santos", uf: "SP", ibge: "3548500" } },
-  { id: 4, nome: "Oficina Roda Viva Ltda", documento: "66777888000181", email: "oficina@example.com",
+  { id: 4, nome: "Oficina Exemplo D Ltda.", documento: "CNPJ-DEMO-D", email: "oficina@example.com",
     endereco: { logradouro: "Rua do Exemplo", numero: "77", bairro: "Mooca", cep: "03101000", municipio: "São Paulo", uf: "SP", ibge: "3550308" } },
-  { id: 5, nome: "Ana Exemplo da Silva", documento: "11144477735", email: "ana@example.com", endereco: null },
+  { id: 5, nome: "Pessoa Exemplo E", documento: "CPF-DEMO-E", email: "ana@example.com", endereco: null },
 ];
 
-// Base publica simulada (no sistema real, a consulta vai a BrasilAPI e ViaCEP).
-const BASE_PUBLICA = {
-  "77888999000181": { nome: "Transportes Caminho Certo Ltda",
-    endereco: { logradouro: "Rua das Acácias", numero: "310", bairro: "Vila Nova", cep: "04001000", municipio: "São Paulo", uf: "SP", ibge: "3550308" } },
+const DOCUMENTO_EXEMPLO = { PJ: "CNPJ-DEMO-NOVO", PF: "CPF-DEMO-NOVO" };
+const EMPRESA_EXEMPLO = {
+  nome: "Transportadora Exemplo F Ltda.",
+  endereco: { logradouro: "Rua das Acácias", numero: "310", bairro: "Vila Nova", cep: "04001000", municipio: "São Paulo", uf: "SP", ibge: "3550308" },
 };
 const CEPS = {
   "01010000": { logradouro: "Rua das Palmeiras", bairro: "Centro", municipio: "São Paulo", uf: "SP", ibge: "3550308" },
@@ -63,11 +62,7 @@ const CEPS = {
 };
 
 function chaveDeAcesso(numero, data) {
-  const aamm = data.slice(2, 4) + data.slice(5, 7);
-  const base = PRESTADOR.ibge + "2" + "2" + PRESTADOR.documento + String(numero).padStart(13, "0") + aamm +
-    String((numero * 7919 + 104729) % 1e9).padStart(9, "0");
-  const dv = base.split("").reduce((soma, d) => soma + Number(d), 0) % 10;
-  return base + dv;
+  return `DEMO-${data}-${numero}`;
 }
 
 function novaNota(id, numero, clienteId, servico, descricao, valor, data, estado, origem, extra = {}) {

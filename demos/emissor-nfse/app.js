@@ -27,48 +27,6 @@ const autorizadas = (lista) => lista.filter((n) => n.estado === "autorizada");
 const soma = (lista) => lista.reduce((total, n) => total + n.valor, 0);
 const estadoHtml = (e) => `<span class="estado estado--${e}">${ESTADOS[e]}</span>`;
 
-function formatarDocumento(d) {
-  return d.length === 14
-    ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")
-    : d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
-}
-
-function mascaraDocumento(valor, tipo) {
-  const d = so(valor).slice(0, tipo === "PJ" ? 14 : 11);
-  if (tipo === "PJ") {
-    return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-      .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
-  }
-  return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-}
-
-function cnpjValido(c) {
-  if (!/^\d{14}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
-  const digito = (base) => {
-    let total = 0;
-    let peso = base.length - 7;
-    for (const d of base) {
-      total += Number(d) * peso--;
-      if (peso < 2) peso = 9;
-    }
-    const resto = total % 11;
-    return resto < 2 ? 0 : 11 - resto;
-  };
-  const d1 = digito(c.slice(0, 12));
-  return c.endsWith(`${d1}${digito(c.slice(0, 12) + d1)}`);
-}
-
-function cpfValido(c) {
-  if (!/^\d{11}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
-  const digito = (n) => {
-    let total = 0;
-    for (let i = 0; i < n; i++) total += Number(c[i]) * (n + 1 - i);
-    const resto = (total * 10) % 11;
-    return resto === 10 ? 0 : resto;
-  };
-  return digito(9) === Number(c[9]) && digito(10) === Number(c[10]);
-}
-
 function lerValor(texto) {
   let t = String(texto).replace(/[^\d,.]/g, "");
   if (!t.includes(",") && /^\d+\.\d{1,2}$/.test(t)) return Number(t);
@@ -124,7 +82,7 @@ function mostrarPdf(n) {
 
 function mostrarXml(n) {
   const c = cliente(n.clienteId);
-  const tag = c.documento.length === 14 ? "CNPJ" : "CPF";
+  const tag = c.documento.startsWith("CPF-") ? "CPF" : "CNPJ";
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <NFSe versao="1.00" xmlns="http://www.sped.fazenda.gov.br/nfse">
   <infNFSe Id="NFS${n.chave}">
@@ -360,9 +318,9 @@ function danfse(n) {
     </div>
     ${n.chave ? `<div class="danfse__secao"><div class="danfse__rotulo">Chave de acesso</div><div class="mono quebra">${n.chave}</div></div>` : ""}
     <div class="danfse__secao"><div class="danfse__rotulo">Prestador</div>
-      <div class="danfse__grade"><strong>${esc(PRESTADOR.nome)}</strong><span class="mono">${formatarDocumento(PRESTADOR.documento)}</span><span>IM <span class="mono">${PRESTADOR.im}</span>, ${PRESTADOR.municipio}/${PRESTADOR.uf}</span></div></div>
+      <div class="danfse__grade"><strong>${esc(PRESTADOR.nome)}</strong><span class="mono">${esc(PRESTADOR.documento)}</span><span>IM <span class="mono">${PRESTADOR.im}</span>, ${PRESTADOR.municipio}/${PRESTADOR.uf}</span></div></div>
     <div class="danfse__secao"><div class="danfse__rotulo">Tomador</div>
-      <div class="danfse__grade"><strong>${esc(c.nome)}</strong><span class="mono">${formatarDocumento(c.documento)}</span><span>${esc(c.email)}</span></div>
+      <div class="danfse__grade"><strong>${esc(c.nome)}</strong><span class="mono">${esc(c.documento)}</span><span>${esc(c.email)}</span></div>
       ${c.endereco ? `<div class="espaco-pequeno">${enderecoTexto(c.endereco)}</div>` : ""}</div>
     <div class="danfse__secao"><div class="danfse__rotulo">Serviço</div>
       <div class="danfse__grade"><span>Código <span class="mono">${codigoServico(n.servico)}</span><br>${esc(s.nome)}</span><span>NBS <span class="mono">${s.nbs}</span></span><span>Competência <span class="mono">${data(n.competencia)}</span><br>Local: ${PRESTADOR.municipio}/${PRESTADOR.uf}</span></div></div>
@@ -464,7 +422,7 @@ function telaEmitir(params) {
     : modelo
       ? `Copiada da NFS-e <span class="mono">${modelo.numero}</span>. Confira a descrição e a competência antes de emitir.`
       : "Escolha o cliente, descreva o serviço e confira a revisão ao lado.";
-  const opcoesClientes = CLIENTES.map((c) => `<option value="${c.id}"${c.id === Number(rascunho.clienteId) ? " selected" : ""}>${esc(c.nome)} · ${formatarDocumento(c.documento)}</option>`).join("");
+  const opcoesClientes = CLIENTES.map((c) => `<option value="${c.id}"${c.id === Number(rascunho.clienteId) ? " selected" : ""}>${esc(c.nome)} · ${esc(c.documento)}</option>`).join("");
   const opcoesServicos = Object.entries(SERVICOS).map(([codigo, s]) => `<option value="${codigo}"${codigo === rascunho.servico ? " selected" : ""}>${codigoServico(codigo)} · ${esc(s.nome)}</option>`).join("");
   return {
     titulo,
@@ -545,8 +503,8 @@ function renderRevisao() {
   alvo.innerHTML = `
     <div class="revisao__topo"><h2>O que vai na NFS-e</h2><span class="selo-ambiente">Homologação</span></div>
     <dl class="dados">
-      <div><dt>Prestador</dt><dd>${esc(PRESTADOR.nome)}, <span class="mono">${formatarDocumento(PRESTADOR.documento)}</span>. IM <span class="mono">${PRESTADOR.im}</span>.</dd></div>
-      <div><dt>Tomador</dt><dd>${c ? `${esc(c.nome)}, <span class="mono">${formatarDocumento(c.documento)}</span>` : falta("Falta escolher")}</dd></div>
+      <div><dt>Prestador</dt><dd>${esc(PRESTADOR.nome)}, <span class="mono">${esc(PRESTADOR.documento)}</span>. IM <span class="mono">${PRESTADOR.im}</span>.</dd></div>
+      <div><dt>Tomador</dt><dd>${c ? `${esc(c.nome)}, <span class="mono">${esc(c.documento)}</span>` : falta("Falta escolher")}</dd></div>
       <div><dt>Endereço</dt><dd>${c ? (c.endereco ? enderecoTexto(c.endereco) : "Sem endereço: vão só documento e nome.") : "Vem do cliente"}</dd></div>
       <div><dt>Serviço</dt><dd>Código <span class="mono">${codigoServico(r.servico)}</span>, NBS <span class="mono">${s.nbs}</span>, prestado em ${PRESTADOR.municipio} <span class="mono">${PRESTADOR.ibge}</span></dd></div>
       <div><dt>Descrição</dt><dd>${r.descricao.trim() ? esc(r.descricao.trim()).replace(/\n/g, "<br>") : falta("Falta escrever")}</dd></div>
@@ -594,10 +552,10 @@ function emitir() {
 
 function itensClientes(termo, atualId) {
   const t = termo.trim().toLowerCase();
-  const d = so(termo);
+  const d = t.toUpperCase();
   const lista = CLIENTES.filter((c) => !t || c.nome.toLowerCase().includes(t) || (d && c.documento.includes(d)));
   if (!lista.length) return `<li class="vazio">Nenhum cliente com essa busca.</li>`;
-  return lista.map((c) => `<li><a href="#/clientes/${c.id}"${c.id === atualId ? ' class="ativo"' : ""}><strong>${esc(c.nome)}</strong><span class="legenda mono">${formatarDocumento(c.documento)}</span></a></li>`).join("");
+  return lista.map((c) => `<li><a href="#/clientes/${c.id}"${c.id === atualId ? ' class="ativo"' : ""}><strong>${esc(c.nome)}</strong><span class="legenda mono">${esc(c.documento)}</span></a></li>`).join("");
 }
 
 function fichaCliente(c) {
@@ -605,7 +563,7 @@ function fichaCliente(c) {
   return `
     <section class="bloco bloco--forte">
       <div class="titulo-pagina titulo-pagina--bloco">
-        <div><h2 class="titulo-ficha">${esc(c.nome)}</h2><p class="legenda mono sem-margem">${c.documento.length === 14 ? "CNPJ" : "CPF"} ${formatarDocumento(c.documento)}</p></div>
+        <div><h2 class="titulo-ficha">${esc(c.nome)}</h2><p class="legenda mono sem-margem">${esc(c.documento)}</p></div>
         <a class="botao" href="#/emitir?cliente=${c.id}">Emitir NFS-e</a>
       </div>
       <dl class="dados">
@@ -628,9 +586,9 @@ function formularioCliente() {
           <label><input type="radio" name="tipo" value="PF"> Pessoa física</label>
         </div>
         <div class="campo"><label for="doc" id="rotulo-doc">CNPJ</label>
-          <div class="campo-com-botao"><input id="doc" class="mono" inputmode="numeric" placeholder="00.000.000/0000-00">
+          <div class="campo-com-botao"><input id="doc" class="mono" readonly placeholder="Use um identificador de exemplo">
             <button type="button" class="botao botao--secundario" id="buscar-doc">Buscar dados</button></div>
-          <span class="legenda" id="dica-doc">Para testar: <button type="button" class="link" data-exemplo="77888999000181">77.888.999/0001-81</button></span></div>
+          <span class="legenda"><button type="button" class="link" data-exemplo>Usar CNPJ de exemplo</button></span></div>
         <p id="aviso-doc" class="aviso" hidden></p>
         <div class="campo"><label for="nome" id="rotulo-nome">Razão social</label><input id="nome"></div>
         <div class="campo"><label for="email">E-mail para a nota</label><input id="email" type="email" placeholder="financeiro@example.com"></div>
@@ -661,14 +619,12 @@ function ligarFormularioCliente() {
   $$("input[name=tipo]", form).forEach((r) => r.addEventListener("change", () => {
     const pj = tipo() === "PJ";
     $("#rotulo-doc").textContent = pj ? "CNPJ" : "CPF";
-    doc.placeholder = pj ? "00.000.000/0000-00" : "000.000.000-00";
-    doc.value = mascaraDocumento(doc.value, tipo());
+    doc.value = "";
     $("#buscar-doc").hidden = !pj;
-    $("#dica-doc").hidden = !pj;
+    $("[data-exemplo]", form).textContent = pj ? "Usar CNPJ de exemplo" : "Usar CPF de exemplo";
     $("#rotulo-nome").textContent = pj ? "Razão social" : "Nome completo";
     $("#aviso-doc").hidden = true;
   }));
-  doc.addEventListener("input", () => { doc.value = mascaraDocumento(doc.value, tipo()); });
 
   const preencherCep = (cep) => {
     cepAchado = CEPS[cep] || null;
@@ -682,9 +638,9 @@ function ligarFormularioCliente() {
   };
 
   const buscar = () => {
-    const d = so(doc.value);
+    const d = doc.value;
     const aviso = $("#aviso-doc");
-    if (!cnpjValido(d)) return mostrar(aviso, "aviso--erro", "CNPJ inválido: confira os dígitos.");
+    if (d !== DOCUMENTO_EXEMPLO.PJ) return mostrar(aviso, "aviso--erro", "Use o CNPJ de exemplo para simular a consulta.");
     const existente = CLIENTES.find((c) => c.documento === d);
     if (existente) return mostrar(aviso, "aviso--alerta", `Este CNPJ já é cliente: <a href="#/clientes/${existente.id}">${esc(existente.nome)}</a>.`);
     const botao = $("#buscar-doc");
@@ -693,18 +649,21 @@ function ligarFormularioCliente() {
     setTimeout(() => {
       botao.disabled = false;
       botao.textContent = "Buscar dados";
-      const achado = BASE_PUBLICA[d];
-      if (!achado) return mostrar(aviso, "aviso--alerta", "Não achamos este CNPJ na base pública. Preencha à mão.");
+      if (tipo() !== "PJ" || doc.value !== d) return;
+      const achado = EMPRESA_EXEMPLO;
       $("#nome").value = achado.nome;
       $("#numero").value = achado.endereco.numero;
       $("#logradouro").value = achado.endereco.logradouro;
       $("#bairro").value = achado.endereco.bairro;
       preencherCep(achado.endereco.cep);
-      mostrar(aviso, "aviso--sucesso", "Razão social e endereço vieram da base pública da Receita. Confira antes de salvar.");
+      mostrar(aviso, "aviso--sucesso", "Razão social e endereço preenchidos com dados de exemplo. Confira antes de salvar.");
     }, 700);
   };
   $("#buscar-doc").addEventListener("click", buscar);
-  $("[data-exemplo]", form).addEventListener("click", (e) => { doc.value = mascaraDocumento(e.currentTarget.dataset.exemplo, "PJ"); buscar(); });
+  $("[data-exemplo]", form).addEventListener("click", () => {
+    doc.value = DOCUMENTO_EXEMPLO[tipo()];
+    if (tipo() === "PJ") buscar();
+  });
 
   $("#cep").addEventListener("input", (e) => { e.target.value = so(e.target.value).slice(0, 8).replace(/^(\d{5})(\d)/, "$1-$2"); });
   $("#cep").addEventListener("blur", () => {
@@ -719,13 +678,13 @@ function ligarFormularioCliente() {
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const d = so(doc.value);
+    const d = doc.value;
     const pj = tipo() === "PJ";
     const nome = $("#nome").value.trim();
     const email = $("#email").value.trim().toLowerCase();
     const temEndereco = ["#cep", "#logradouro", "#numero", "#bairro"].some((s) => $(s).value.trim());
     const erros = [];
-    if (!(pj ? cnpjValido(d) : cpfValido(d))) erros.push(pj ? "CNPJ inválido." : "CPF inválido.");
+    if (d !== DOCUMENTO_EXEMPLO[tipo()]) erros.push("Use um identificador de exemplo.");
     else if (CLIENTES.some((c) => c.documento === d)) erros.push("Este documento já é cliente.");
     if (nome.length < 3) erros.push(pj ? "Falta a razão social." : "Falta o nome.");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) erros.push("E-mail inválido.");
@@ -750,7 +709,7 @@ function telaClientes(selecionado) {
     titulo: novo ? "Novo cliente" : "Clientes",
     html: `
     <div class="titulo-pagina">
-      <div><h1>Clientes</h1><p class="legenda">Cadastre uma vez e emita quantas vezes precisar. Com o CNPJ, o resto vem da base pública.</p></div>
+      <div><h1>Clientes</h1><p class="legenda">Use um identificador de exemplo para testar o cadastro e a emissão.</p></div>
       <a class="botao" href="#/clientes/novo">Novo cliente</a>
     </div>
     <div class="clientes">
@@ -781,7 +740,7 @@ const ENDPOINTS = [
 ];
 
 const CORPO_EXEMPLO = {
-  tomador: { documento: "11222333000181" },
+  tomador: { documento: CLIENTES[0].documento },
   servico: { codigo_tributacao_nacional: "010701" },
   descricao: "Horas extras de suporte, novembro de 2026",
   valor: 480.0,
@@ -966,7 +925,7 @@ function telaConfiguracoes() {
       <section class="bloco bloco--forte"><h2>Empresa emissora</h2>
         <dl class="dados">
           <div><dt>Razão social</dt><dd>${esc(PRESTADOR.nome)}</dd></div>
-          <div><dt>CNPJ</dt><dd class="mono">${formatarDocumento(PRESTADOR.documento)}</dd></div>
+          <div><dt>CNPJ</dt><dd class="mono">${esc(PRESTADOR.documento)}</dd></div>
           <div><dt>Inscrição municipal</dt><dd class="mono">${PRESTADOR.im}</dd></div>
           <div><dt>Município</dt><dd>${PRESTADOR.municipio}/${PRESTADOR.uf}, IBGE <span class="mono">${PRESTADOR.ibge}</span></dd></div>
         </dl>
@@ -976,7 +935,7 @@ function telaConfiguracoes() {
         <dl class="dados">
           <div><dt>Tipo</dt><dd>${CERTIFICADO.tipo}, arquivo .pfx</dd></div>
           <div><dt>Titular</dt><dd>${CERTIFICADO.titular}</dd></div>
-          <div><dt>CNPJ</dt><dd class="mono">${formatarDocumento(CERTIFICADO.documento)}</dd></div>
+          <div><dt>CNPJ</dt><dd class="mono">${esc(CERTIFICADO.documento)}</dd></div>
           <div><dt>Validade</dt><dd class="mono">${data(CERTIFICADO.validade)}</dd></div>
         </dl>
         <p class="legenda espaco-pequeno">O arquivo e a senha ficam cifrados no servidor e nunca aparecem na tela nem nos registros.</p>
